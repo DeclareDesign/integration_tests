@@ -109,3 +109,13 @@ label_assignments <- function(Z) apply(Z, 2, paste, collapse = " ")
 # Outcomes away from zero, with effects that differ across units
 y0 <- c(3, 4, 7, 5, 10, 6, 8, 5)
 y1 <- y0 + c(1, 3, -2, 0, 2, 5, 1, 4)
+
+# The HC0 or CR0 variance from its formula. `z` holds the instruments, projected
+# on by `x`, and is `x` itself for least squares.
+sandwich_by_hand <- function(x, y, z = x, w = rep(1, length(y)), clusters = seq_along(y)) {
+  first_stage <- z %*% solve(crossprod(z, w * z), crossprod(z, w * x))
+  bread <- solve(crossprod(first_stage, w * first_stage))
+  estimate <- drop(bread %*% crossprod(first_stage, w * y))
+  scores <- rowsum(first_stage * w * drop(y - x %*% estimate), clusters)
+  list(estimate = estimate, vcov = bread %*% crossprod(scores) %*% bread)
+}

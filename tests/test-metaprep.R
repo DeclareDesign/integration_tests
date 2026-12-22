@@ -44,3 +44,43 @@ test_that("prep_fit() reads the design-based estimators", {
     expect_equal(prepped$tidy_obj[[1]]$std.error^2, c(prepped$vcov_obj[[1]]))
   }
 })
+
+test_that("prep_fit() reads clustered, weighted, fixed-effects, interacted, and IV fits", {
+  more <- mutate(dat,
+    X_1 = c(2, 5, 1, 4, 4, 7, 3, 6, 2, 8, 5, 1), block = rep(1:3, 4),
+    cluster = rep(1:6, each = 2), took = c(0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0)
+  )
+  a <- as.numeric(more$Z == "a")
+  b <- as.numeric(more$Z == "b")
+  x_c <- more$X_1 - mean(more$X_1)
+  arms <- c("Za", "Zb")
+  cases <- list(
+    clustered = list(
+      fit = lm_robust(Y ~ Z, data = more, clusters = cluster, se_type = "CR0"), term = arms,
+      by_hand = sandwich_by_hand(cbind(a, b, 1), more$Y, clusters = more$cluster)
+    ),
+    weighted_fixed_effects = list(
+      fit = lm_robust(Y ~ Z, data = more, weights = W, fixed_effects = ~block, se_type = "HC0"), term = arms,
+      by_hand = sandwich_by_hand(cbind(a, b, model.matrix(~ factor(block), more)), more$Y, w = more$W)
+    ),
+    interacted = list(
+      fit = lm_lin(Y ~ Z, covariates = ~X_1, data = more, se_type = "HC0"), term = arms,
+      by_hand = sandwich_by_hand(cbind(a, b, 1, x_c, a * x_c, b * x_c), more$Y)
+    ),
+    iv = list(
+      fit = iv_robust(Y ~ took | X_1, data = more, se_type = "HC0"), term = "took",
+      by_hand = sandwich_by_hand(cbind(more$took, 1), more$Y, z = cbind(more$X_1, 1))
+    )
+  )
+  for (name in names(cases)) {
+    case <- cases[[name]]
+    prepped <- metaprep::prep_fit(case$fit, term = case$term)
+    kept <- seq_along(case$term)
+    vcov <- as.matrix(prepped$vcov_obj[[1]])
+    expect_equal(prepped$tidy_obj[[1]]$term, case$term, label = name)
+    expect_equal(rownames(vcov), case$term, label = name)
+    expect_equal(prepped$tidy_obj[[1]]$estimate, unname(case$by_hand$estimate[kept]), label = name)
+    expect_equal(unname(vcov), unname(case$by_hand$vcov[kept, kept, drop = FALSE]), label = name)
+    expect_equal(prepped$tidy_obj[[1]]$std.error^2, unname(diag(vcov)), label = name)
+  }
+})
