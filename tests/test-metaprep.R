@@ -34,15 +34,13 @@ test_that("prep_fit() keeps two outcomes apart", {
 
 test_that("prep_fit() reads the design-based estimators", {
   two <- filter(dat, Z != "b") |> mutate(Z = as.integer(Z == "a"))
-  # horvitz_thompson() names its term for the condition, not the variable. A term
-  # that is not in the fit selects no rows and gives no error.
   fits <- list(
-    Z = difference_in_means(Y ~ Z, data = two),
-    `1` = horvitz_thompson(Y ~ Z, data = two, condition_prs = declare_ra(N = 7, m = 4))
+    difference_in_means(Y ~ Z, data = two),
+    horvitz_thompson(Y ~ Z, data = two, condition_prs = declare_ra(N = 7, m = 4))
   )
-  for (term in names(fits)) {
-    prepped <- metaprep::prep_fit(fits[[term]], term = term)
-    expect_equal(prepped$tidy_obj[[1]]$std.error, tidy(fits[[term]])$std.error)
+  for (fit in fits) {
+    prepped <- metaprep::prep_fit(fit, term = "Z")
+    expect_equal(prepped$tidy_obj[[1]]$std.error, tidy(fit)$std.error)
     expect_equal(prepped$tidy_obj[[1]]$std.error^2, c(prepped$vcov_obj[[1]]))
   }
 })
