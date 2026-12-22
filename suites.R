@@ -17,8 +17,13 @@ stopifnot("a suite did not run" = all(vapply(results, \(r) is.data.frame(r) && n
 results <- do.call(rbind, results)
 print(aggregate(cbind(nb, failed, error, skipped, real) ~ package, results, sum))
 print(results[results$failed > 0 | results$error | results$skipped, c("package", "file", "test")])
-# The ri package is no longer on CRAN
-expected_skip <- results$package == "randomizr" & results$test == "matches ri package"
+# ri and blkvar are not on CRAN, and clubSandwich 0.7.1 dropped the methods the
+# third test needs
+expected_skip <- paste(results$package, results$test) %in% c(
+  "randomizr matches ri package",
+  "estimatr the blkvar recording is still what blkvar and randomizr produce",
+  "estimatr vcovHC() keeps estimatr's bread when clubSandwich's methods are registered"
+)
 stopifnot(
   "a test failed" = !any(results$failed > 0 | results$error),
   "a test was skipped" = !any(results$skipped & !expected_skip)
