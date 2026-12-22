@@ -1,0 +1,51 @@
+# Test the seams between the packages on their main branches.
+on:
+  schedule:
+    - cron: '17 8 * * 1'
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+name: integration.yaml
+
+permissions: read-all
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: always
+
+      # Everything the packages need, their tests included, from CRAN. The
+      # siblings that come along are masked by library/.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            github::DeclareDesign/randomizr
+            github::DeclareDesign/fabricatr
+            github::DeclareDesign/estimatr
+            github::DeclareDesign/DeclareDesign
+            github::acoppock/ri2
+            github::acoppock/estimatrTools
+            github::acoppock/excheckr
+            github::acoppock/metaprep
+          dependencies: '"all"'
+
+      - name: Install main of every package
+        run: bash install.sh
+
+      - name: Test the seams
+        run: Rscript --vanilla run.R library
+
+      - name: Run each package's own tests
+        if: always()
+        run: Rscript --vanilla suites.R library
