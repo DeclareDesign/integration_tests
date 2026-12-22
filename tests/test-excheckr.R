@@ -23,3 +23,31 @@ test_that("a declaration gives the exact p-value", {
     expect_equal(balance$joint_test$p_value, mean(distance >= distance[i] - 1e-9), label = i)
   }
 })
+
+test_that("the p-value follows every class of declaration", {
+  # Perfectly separated assignments tie in theory and differ in the last digits of
+  # the fitted likelihood, so the p-value lies between two tails
+  tie <- 0.01
+  set.seed(343)
+  for (name in setdiff(names(designs), c("complete", "three_arms", "four_arms_leftover"))) {
+    d <- designs[[name]]
+    dat <- tibble(X_1 = y0[seq_len(nrow(d$Z))])
+    ratio <- apply(d$Z, 2, \(z) {
+      if (n_distinct(z) < 2) return(NA)
+      fit <- suppressWarnings(glm(z ~ dat$X_1, family = binomial()))
+      fit$null.deviance - fit$deviance
+    })
+    exists <- !is.na(ratio)
+    chance <- d$prob[exists] / sum(d$prob[exists])
+    # Balanced assignments are not enumerated: 1,000 draws, a standard error of at most 0.016
+    error <- if (is_balanced(d)) 0.06 else 1e-9
+    for (i in which(exists)) {
+      # The tests of single covariates warn when one unit is alone in its arm
+      p <- suppressWarnings(suppressMessages(excheckr::check_balance(
+        mutate(dat, Z = d$Z[, i]), Z, X_1, declaration = d$declaration
+      )))$joint_test$p_value
+      expect_gte(p, sum(chance[ratio[exists] >= ratio[i] + tie]) - error, label = paste(name, i))
+      expect_lte(p, sum(chance[ratio[exists] >= ratio[i] - tie]) + error, label = paste(name, i))
+    }
+  }
+})

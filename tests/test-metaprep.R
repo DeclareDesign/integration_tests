@@ -84,3 +84,11 @@ test_that("prep_fit() reads clustered, weighted, fixed-effects, interacted, and 
     expect_equal(prepped$tidy_obj[[1]]$std.error^2, unname(diag(vcov)), label = name)
   }
 })
+
+test_that("prep_fit() refuses the hypothesis row of lh_robust(), which has no variance", {
+  fit <- lh_robust(Y ~ Z, data = dat, linear_hypothesis = "Zb - Za = 0")
+  expect_error(metaprep::prep_fit(fit, term = "Zb - Za = 0"), "do not match")
+  expect_error(metaprep::prep_fit(fit, term = c("Za", "Zb - Za = 0")), "do not match")
+  prepped <- metaprep::prep_fit(fit, term = c("Za", "Zb"))
+  expect_equal(unname(as.matrix(prepped$vcov_obj[[1]])), vcov_by_hand(dat$Y))
+})
