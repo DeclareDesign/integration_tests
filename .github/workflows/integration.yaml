@@ -1,5 +1,7 @@
-# Test the seams between the packages on their main branches.
+# Test the seams between the packages on their main branches. A package's
+# pull request calls this workflow, and its checkout replaces that package's main.
 on:
+  workflow_call:
   schedule:
     - cron: '17 8 * * 1'
   push:
@@ -18,7 +20,15 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      # In a call, github.repository is the package that called.
       - uses: actions/checkout@v4
+        with:
+          repository: DeclareDesign/integration_tests
+
+      - uses: actions/checkout@v4
+        if: github.repository != 'DeclareDesign/integration_tests'
+        with:
+          path: candidate
 
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -38,10 +48,11 @@ jobs:
             github::acoppock/estimatrTools
             github::acoppock/excheckr
             github::acoppock/metaprep
+            ${{ github.repository != 'DeclareDesign/integration_tests' && 'deps::./candidate' || '' }}
           dependencies: '"all"'
 
-      - name: Install main of every package
-        run: bash install.sh
+      - name: Install main of every package, or the candidate in its place
+        run: bash install.sh ${{ github.repository != 'DeclareDesign/integration_tests' && 'candidate' || '' }}
 
       - name: Test the seams
         run: Rscript --vanilla run.R library
