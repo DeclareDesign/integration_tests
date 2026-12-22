@@ -6,3 +6,4 @@ acoppock/ri2
 acoppock/estimatrTools
 acoppock/excheckr
 acoppock/metaprep
+DeclareDesign/DesignLibrary

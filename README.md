@@ -1,11 +1,12 @@
 # Integration tests
 
-These tests check the seams between eight R packages: the places where one reads what another makes. Each package's own tests run against the CRAN releases of the others. These run the `main` branches together.
+These tests check the seams between nine R packages: the places where one reads what another makes. Each package's own tests run against the CRAN releases of the others. These run the `main` branches together. DesignLibrary has no seam test of its own: its tests build designs with the other packages, and `suites.R` runs them.
 
 | Seam | What crosses it | Test file |
 |---|---|---|
 | randomizr to estimatr | `horvitz_thompson()` reads a declaration's class, probabilities, blocks, and clusters | `test-randomizr-estimatr.R` |
 | randomizr to ri2 | `conduct_ri()` reads the list of assignments and their probabilities | `test-randomizr-ri2.R` |
+| estimatr to ri2 | `conduct_ri()` refits estimators for studentized, adjusted, and F-statistics, and in test functions | `test-estimatr-ri2.R` |
 | randomizr and estimatr to estimatrTools | `wild_bootstrap()` reads a declaration and refits an estimator; `prep_dis()` feeds one | `test-estimatrTools.R` |
 | randomizr and estimatr to excheckr | `check_balance()` reads a declaration or a fit's F-statistic | `test-excheckr.R` |
 | estimatr to metaprep | `prep_fit()` matches `tidy()` rows to `vcov()` entries by name | `test-metaprep.R` |
@@ -16,7 +17,7 @@ These tests check the seams between eight R packages: the places where one reads
 ```sh
 bash install.sh                        # main of every package, into library/
 Rscript --vanilla run.R library        # the seams, about 10 seconds
-Rscript --vanilla suites.R library     # each package's own tests, about 90 seconds
+Rscript --vanilla suites.R library     # each package's own tests, about two minutes
 ```
 
 To test a branch before merging it, name its checkout. The committed `HEAD` takes the place of that package's `main`:
@@ -26,6 +27,20 @@ bash install.sh ~/git_projects/ri2
 ```
 
 The workflow does the same every Monday and on request.
+
+A package runs these tests on its own pull requests by calling the workflow. Its checkout takes the place of its `main`:
+
+```yaml
+on: pull_request
+
+permissions: read-all
+
+jobs:
+  integration:
+    uses: DeclareDesign/integration_tests/.github/workflows/integration.yaml@main
+```
+
+A pull request that changes what a seam test expects fails here until both changes are on `main`. Check the pair locally, then merge them together.
 
 ## How a test knows the right answer
 

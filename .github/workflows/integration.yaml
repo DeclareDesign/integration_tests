@@ -37,6 +37,7 @@ jobs:
 
       # Everything the packages need, their tests included, from CRAN. The
       # siblings that come along are masked by library/.
+      # The any:: packages are ones DesignLibrary's designs use and it does not declare.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           packages: |
@@ -48,6 +49,21 @@ jobs:
             github::acoppock/estimatrTools
             github::acoppock/excheckr
             github::acoppock/metaprep
+            github::DeclareDesign/DesignLibrary
+            any::rdss
+            any::cjoint
+            any::DIDmultiplegt
+            any::rstanarm
+            any::car
+            any::MatchIt
+            any::metafor
+            any::lme4
+            any::spdep
+            any::sf
+            any::CausalQueries
+            any::grf
+            any::rdrobust
+            any::bbmle
             ${{ github.repository != 'DeclareDesign/integration_tests' && 'deps::./candidate' || '' }}
           dependencies: '"all"'
 
