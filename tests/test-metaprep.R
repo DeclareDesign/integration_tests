@@ -25,7 +25,12 @@ test_that("prep_fit() carries the shared control group's covariance", {
 })
 
 test_that("prep_fit() keeps two outcomes apart", {
-  prepped <- metaprep::prep_fit(lm_robust(cbind(Y, W) ~ Z, data = dat), term = c("W:Za", "W:Zb"))
+  # estimatr has no glance() for several outcomes, so metaprep warns and fills in NA
+  expect_warning(
+    prepped <- metaprep::prep_fit(lm_robust(cbind(Y, W) ~ Z, data = dat), term = c("W:Za", "W:Zb")),
+    "Could not extract glance"
+  )
+  expect_true(all(is.na(prepped$glance_obj[[1]])))
   estimates <- prepped$tidy_obj[[1]]
   means <- tapply(dat$W, dat$Z, mean)
   expect_equal(estimates$estimate, as.vector(means[c("a", "b")] - means["control"]))

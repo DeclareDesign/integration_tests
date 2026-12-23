@@ -13,7 +13,8 @@ horvitz_thompson_by_hand <- function(d, conditions, n) {
   s <- c(rowsum(y1[1:n], unit), -rowsum(y0[1:n], unit))
   joint <- seen %*% (d$prob * t(seen))
   prob <- diag(joint)
-  together <- joint > 1e-12
+  # Sums of probabilities, so exactly zero for two outcomes never seen together
+  together <- joint > 0
   product <- ifelse(together, (joint - outer(prob, prob)) / (joint * outer(prob, prob)), 0)
   never_with <- rowSums(!together)
   tibble(
@@ -63,4 +64,21 @@ test_that("estimates and variances match ours at every assignment of every desig
       )
     }
   }
+})
+
+test_that("two units rarely treated together are not taken for two that never are", {
+  p <- 5e-7
+  z2 <- every_assignment(2)
+  d <- design(declare_ra(N = 2, prob = p, simple = TRUE), z2, independent(z2, p))
+  by_hand <- horvitz_thompson_by_hand(d, 0:1, 2)
+
+  # Under independent assignment the variance is a sum over units
+  bernoulli <- apply(d$Z, 2, \(z) sum(ifelse(z == 1, y1[1:2] / p, y0[1:2] / (1 - p))^2)) / 4
+  expect_equal(by_hand$variance, bernoulli, tolerance = 1e-9)
+
+  variance <- map_dbl(which(by_hand$both_arms), \(i) {
+    dat <- tibble(Z = d$Z[, i], Y = ifelse(Z == 1, y1[1:2], y0[1:2]))
+    unname(horvitz_thompson(Y ~ Z, data = dat, condition_prs = d$declaration)$std.error)^2
+  })
+  expect_equal(variance, by_hand$variance[by_hand$both_arms], tolerance = 1e-9)
 })
