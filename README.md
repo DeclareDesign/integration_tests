@@ -26,7 +26,7 @@ To test a branch before merging it, name its checkout. The committed `HEAD` take
 bash install.sh ~/git_projects/ri2
 ```
 
-The workflow does the same every Monday and on request.
+The workflow does the same every Monday and on request, on the released R and on R-devel. Pushes and pull requests run on the released R only.
 
 A package runs these tests on its own pull requests by calling the workflow. Its checkout takes the place of its `main`:
 

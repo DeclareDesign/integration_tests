@@ -15,8 +15,17 @@ permissions: read-all
 
 jobs:
   integration:
+    # The release leg keeps the name `integration`, so a package's pull request
+    # shows the same check as before.
+    name: ${{ matrix.r == 'release' && 'integration' || format('integration (R-{0})', matrix.r) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # R-devel runs on the Monday schedule and on request, never on a pull
+        # request or a push. In a call, github.event_name is the caller's event.
+        r: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["release", "devel"]' || '["release"]') }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -32,7 +41,9 @@ jobs:
 
       - uses: r-lib/actions/setup-r@v2
         with:
-          r-version: release
+          r-version: ${{ matrix.r }}
+          # R-devel asks the package manager for the release binaries.
+          http-user-agent: ${{ matrix.r == 'devel' && 'release' || '' }}
           use-public-rspm: always
 
       # Everything the packages need, their tests included, from CRAN. The
