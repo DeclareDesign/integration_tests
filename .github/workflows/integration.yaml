@@ -83,6 +83,7 @@ jobs:
           dependencies: '"all"'
 
       # On R-devel, only what the packages import and what the seam tests load.
+      # estimatr's lh_robust() calls car, which it suggests.
       - uses: r-lib/actions/setup-r-dependencies@v2
         if: matrix.r != 'release'
         with:
@@ -100,6 +101,7 @@ jobs:
             any::dplyr
             any::purrr
             any::tibble
+            any::car
           dependencies: 'NA'
 
       - name: Install main of every package, or the candidate in its place
