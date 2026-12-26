@@ -25,6 +25,9 @@ jobs:
       matrix:
         # R-devel runs on the Monday schedule and on request, never on a pull
         # request or a push. In a call, github.event_name is the caller's event.
+        # It tests the seams only: the package manager has no binaries for
+        # R-devel, so every dependency is built from source, and the packages
+        # the suites need take 40 minutes and do not all compile.
         r: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["release", "devel"]' || '["release"]') }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -50,6 +53,7 @@ jobs:
       # siblings that come along are masked by library/.
       # The any:: packages are ones DesignLibrary's designs use and it does not declare.
       - uses: r-lib/actions/setup-r-dependencies@v2
+        if: matrix.r == 'release'
         with:
           packages: |
             github::DeclareDesign/randomizr
@@ -78,6 +82,26 @@ jobs:
             ${{ github.repository != 'DeclareDesign/integration_tests' && 'deps::./candidate' || '' }}
           dependencies: '"all"'
 
+      # On R-devel, only what the packages import and what the seam tests load.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        if: matrix.r != 'release'
+        with:
+          packages: |
+            github::DeclareDesign/randomizr
+            github::DeclareDesign/fabricatr
+            github::DeclareDesign/estimatr
+            github::DeclareDesign/DeclareDesign
+            github::acoppock/ri2
+            github::acoppock/estimatrTools
+            github::acoppock/excheckr
+            github::acoppock/metaprep
+            github::DeclareDesign/DesignLibrary
+            any::testthat
+            any::dplyr
+            any::purrr
+            any::tibble
+          dependencies: 'NA'
+
       - name: Install main of every package, or the candidate in its place
         run: bash install.sh ${{ github.repository != 'DeclareDesign/integration_tests' && 'candidate' || '' }}
 
@@ -85,5 +109,5 @@ jobs:
         run: Rscript --vanilla run.R library
 
       - name: Run each package's own tests
-        if: always()
+        if: always() && matrix.r == 'release'
         run: Rscript --vanilla suites.R library
